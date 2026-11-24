@@ -1,4 +1,4 @@
-"""DTO representing an Embedded Data Specification with optional reference and content."""
+"""DTO representing an Embedded Data Specification: mandatory reference and its content."""
 
 from typing import Optional
 
@@ -11,9 +11,9 @@ from faaster.aas_metamodel.models.reference import Reference
 
 # DataSpecificationContent is a mandatory parameter!
 class EmbeddedDataSpecification(DTO):
-    """DTO representing an Embedded Data Specification with optional reference and content."""
+    """DTO representing an Embedded Data Specification: mandatory reference and its content."""
 
-    data_specification: Optional[Reference] = None
+    data_specification: Reference
     data_specification_content: Optional[DataSpecificationIec61360] = None
 
     @field_validator("data_specification_content", mode="before")

@@ -34,7 +34,7 @@ class ReferenceParent(DTO):
 
     @model_validator(mode="after")
     def validate_constraints(self) -> "ReferenceParent":
-        """Validate constraints AASd-121 to AASd-128."""
+        """Validate constraints AASd-121 to AASd-128 and AASd-137."""
         list_keys = self.keys
         if list_keys:
             if list_keys[0].type not in Key.GLOBALLY_IDENTIFIABLES:
@@ -56,6 +56,15 @@ class ReferenceParent(DTO):
                         "ExternalReference, the value of Key/type of the first key of "
                         "Reference/keys shall be one of GenericGloballyIdentifiables ("
                         "Constraint AASd-122)."
+                    )
+
+                if any(key.type in Key.AAS_REFERABLES for key in list_keys):
+                    logger.error(f"AAS referable key in global reference: {list_keys}")
+
+                    raise InvalidFieldException(
+                        detail="For external references, the value of any Key/type contained "
+                        "in the Reference shall not be one of AasReferables (Constraint "
+                        "AASd-137)."
                     )
 
                 if (

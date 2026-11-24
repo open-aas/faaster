@@ -65,3 +65,74 @@ def validate_children_id_short(elements, container: str) -> None:
                     "of a SubmodelElementList (Constraint AASd-117)."
                 )
             )
+
+
+_OPERATION_VARIABLE_KEYS = ("inputVariables", "outputVariables", "inoutputVariables")
+
+
+def _as_dict(elem) -> dict:
+    return elem if isinstance(elem, dict) else elem.model_dump(by_alias=True)
+
+
+def iter_submodel_elements(elements, in_operation_variable: bool = False):
+    """Walk a tree of SubmodelElements, depth first.
+
+    :param elements: Elements (model instances or serialized dicts).
+    :param in_operation_variable: True when ``elements`` already sit inside an OperationVariable.
+    :return: Generator of ``(element dict, inside an OperationVariable)``.
+    """
+    for elem in elements or []:
+        elem = _as_dict(elem)
+        if not isinstance(elem, dict) or "modelType" not in elem:
+            continue  # e.g. the LangStringSet items of a MultiLanguageProperty value
+        yield elem, in_operation_variable
+        for key in ("value", "statements", "annotations"):
+            children = elem.get(key)
+            if isinstance(children, list):
+                yield from iter_submodel_elements(children, in_operation_variable)
+        for key in _OPERATION_VARIABLE_KEYS:
+            values = [var.get("value") for var in map(_as_dict, elem.get(key) or [])]
+            yield from iter_submodel_elements(values, True)
+
+
+def validate_list_has_one_element(elem: dict, where: str) -> None:
+    """Constraint AASd-138.
+
+    A SubmodelElementList within a Submodel of kind=Template or as part of an
+    OperationVariable shall have exactly one element.
+
+    :param elem: Serialized SubmodelElement; anything but a SubmodelElementList passes.
+    :param where: Context for the error message.
+    :raises InvalidFieldException: If the list does not have exactly one element.
+    """
+    if elem.get("modelType") != "SubmodelElementList":
+        return
+    count = len(elem.get("value") or [])
+    if count != 1:
+        raise InvalidFieldException(
+            detail=(
+                f"SubmodelElementList '{elem.get('idShort')}' {where} has {count} elements; "
+                "it shall have exactly one (Constraint AASd-138)."
+            )
+        )
+
+
+def validate_template_qualifiers(elem: dict) -> None:
+    """Constraint AASd-129.
+
+    A SubmodelElement with a Qualifier of kind TemplateQualifier shall be part of a Submodel
+    of kind Template. Exception: the SubmodelElement is part of an OperationVariable.
+    Callers only pass elements of non-template Submodels outside OperationVariables.
+
+    :param elem: Serialized SubmodelElement.
+    :raises InvalidFieldException: If the element carries a TemplateQualifier.
+    """
+    for qualifier in elem.get("qualifiers") or []:
+        if qualifier.get("kind") == "TemplateQualifier":
+            raise InvalidFieldException(
+                detail=(
+                    f"SubmodelElement '{elem.get('idShort')}' has the TemplateQualifier "
+                    f"'{qualifier.get('type')}' but its Submodel is not of kind Template "
+                    "(Constraint AASd-129)."
+                )
+            )

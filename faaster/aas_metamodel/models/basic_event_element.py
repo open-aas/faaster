@@ -1,7 +1,9 @@
 """A basic event element."""
 
 from typing import Literal, Optional
-from pydantic import Field
+from datetime import timedelta
+from pydantic import AwareDatetime, Field, field_validator
+from faaster.aas_metamodel.exceptions import InvalidFieldException
 from faaster.aas_metamodel.models.constrained_string import ConstrainedString
 from faaster.aas_metamodel.models.direction import Direction
 from faaster.aas_metamodel.models.event_element import EventElement
@@ -45,9 +47,18 @@ class BasicEventElement(EventElement):
     state: StateOfEvent
     message_topic: Optional[ConstrainedString] = None
     message_broker: Optional[Reference] = None
-    # last_update: Optional[datetime] = None
     # min_interval: Optional[timedelta] = None
     # max_interval: Optional[timedelta] = None
-    last_update: Optional[ConstrainedString] = None
+    last_update: Optional[AwareDatetime] = None
     min_interval: Optional[ConstrainedString] = None
     max_interval: Optional[ConstrainedString] = None
+
+    @field_validator("last_update")
+    @classmethod
+    def validate_last_update_utc(cls, value):
+        """lastUpdate is a DateTimeUtc (V3.1): the offset must be zero (Z, +00:00 or -00:00)."""
+        if value is not None and value.utcoffset() != timedelta(0):
+            raise InvalidFieldException(
+                detail=f"BasicEventElement/lastUpdate must be in UTC, got '{value.isoformat()}'."
+            )
+        return value

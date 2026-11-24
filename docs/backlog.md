@@ -10,6 +10,9 @@
     - [x] Signature as a 64-byte trailer after the image (format v1 unchanged); firmware rejects unsigned images in production
     - [x] Separate CLI `python -m faaster.compiler` (`compile`, `dump`, `keygen`), not a `server.py` option
 - [x] Make the compiler CLI discoverable: note in `docs/cli.md` and a `faaster-compile` console script
+- [x] Bring the metamodel validator from AAS V3.0 to V3.2 (12 gaps from the spec change notes)
+  - [x] Fields/enums: AssetKind Role/Batch, AdministrativeInformation createdAt/updatedAt, optional Entity/entityType and RelationshipElement first/second, DateTimeUtc lastUpdate, mandatory EmbeddedDataSpecification/dataSpecification, Identifier (2048) and ContentType (128) lengths
+  - [x] Constraints: AASd-021 (unique Qualifier/type), AASd-137, AASd-138, AASd-129 OperationVariable exception; drop stale AASd-090/AASd-120 text
 - [ ] Use the AID (Asset Interfaces Description) and AIMC (Asset Interfaces Mapping Configuration) submodels to bind variables to the asset's data sources (today Faaster does not read them)
 - [ ] Parser quirk: some BrowseNames are passed as a str Enum (e.g. `KeyTypes.SUBMODEL`); OPC UA sends the value (`Submodel`), but Python-side paths and logs show the Enum name (found by the image round trip)
 - [ ] Possible bug: `AddressSpaceAdapter._to_ua_argument` (`faaster/infra/address_space.py:63`) sets `ua.Argument.DataType` to a bare int instead of a `NodeId`; clients reading a method's `InputArguments`/`OutputArguments` may fail to decode it (found by the compiler diff)
