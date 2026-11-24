@@ -12,8 +12,8 @@ from faaster.interfaces.types import FaasterLocalizedText, FaasterVariantType, M
 from .graph import Binding, HdaEntry, ModelGraph
 from .image_format import (
     ABSENT, BINDING, CRC_OFFSET, DATA_TYPE_IDS, FLAG_PROPERTY, FLAG_WRITABLE, HDA, HEADER,
-    LEVELS, MAGIC, NO_INDEX, NO_LEVEL, NO_STRING, NODE, POLICY, SECTION, VALUE_ARRAY, VERSION,
-    NodeClassCode, Section, TypeDefinitionCode, ValueTag,
+    LEVELS, MAGIC, NO_INDEX, NO_LEVEL, NO_STRING, NODE, POLICY, SECTION, SIGNATURE_SIZE,
+    VALUE_ARRAY, VERSION, NodeClassCode, Section, TypeDefinitionCode, ValueTag,
 )
 from .recording import ARGUMENT_DATA_TYPE, NodeClass, RecordedNode, TypeDefinition
 
@@ -44,6 +44,7 @@ class ImageInfo:
     crc32: int
     model_id: str
     source_sha256: bytes
+    signature: Optional[bytes] = None  # 64-byte trailer (raw r || s), not verified here
 
 
 def _check(image: bytes) -> Tuple[Any, ...]:
@@ -55,9 +56,9 @@ def _check(image: bytes) -> Tuple[Any, ...]:
         raise ImageError(f"Bad magic {magic!r}")
     if version != VERSION:
         raise ImageError(f"Unsupported format version {version}")
-    if header_size != HEADER.size or size != len(image):
+    if header_size != HEADER.size or len(image) not in (size, size + SIGNATURE_SIZE):
         raise ImageError(f"Size mismatch: header says {size}, got {len(image)} bytes")
-    zeroed = bytearray(image)
+    zeroed = bytearray(image[:size])
     struct.pack_into("<I", zeroed, CRC_OFFSET, 0)
     if zlib.crc32(zeroed) != crc:
         raise ImageError("CRC32 mismatch")
@@ -161,7 +162,8 @@ def read_image(image: bytes) -> Tuple[ImageInfo, ModelGraph]:
     """Validate ``image`` and rebuild the graph it encodes; raises ImageError."""
     header = _check(image)
     _, version, _, size, crc, section_count, _, model_id, source_sha256 = header
-    img = _Image(image, section_count)
+    signature = image[size:] or None
+    img = _Image(image[:size], section_count)
 
     objects = RecordedNode(0, None, NodeClass.OBJECT, TypeDefinition.FOLDER, "Objects")
     nodes: List[RecordedNode] = []
@@ -207,5 +209,5 @@ def read_image(image: bytes) -> Tuple[ImageInfo, ModelGraph]:
         Binding(submodel=img.string(submodel), operation=img.string(operation), node=node)
         for submodel, operation, node, _signature in img.records(Section.BINDINGS, BINDING)
     ]
-    info = ImageInfo(version, size, crc, img.string(model_id), source_sha256)
+    info = ImageInfo(version, size, crc, img.string(model_id), source_sha256, signature)
     return info, ModelGraph(nodes, hda, bindings)

@@ -12,7 +12,11 @@ VERSION = 1
 # magic, version, header size, image size, crc32, section count, reserved,
 # model id (string), source SHA-256, reserved
 HEADER = struct.Struct("<4sHHIIHHI32s8x")
-CRC_OFFSET = 12 # crc32 is computed over the whole image with this field zeroed
+CRC_OFFSET = 12  # crc32 is computed over the whole image with this field zeroed
+
+# Optional ECDSA P-256 signature appended after the image: raw r || s, 32 bytes each,
+# big-endian, over the SHA-256 of the image bytes (header size field excludes it)
+SIGNATURE_SIZE = 64
 
 # kind, reserved, offset, size, count
 SECTION = struct.Struct("<HHIII")

@@ -8,7 +8,9 @@ operation bindings.
 - Writer: `faaster/compiler/writer.py` — `write_image(graph, model_id, source) -> bytes`
 - Reader: `faaster/compiler/reader.py` — `read_image(image) -> (ImageInfo, ModelGraph)`
 - Layout constants: `faaster/compiler/image_format.py` (change it together with this file)
-- Tests: `tests/integration/test_compiler_image.py`
+- Signature: `faaster/compiler/signing.py` — `sign_image`, `verify_image`, key helpers
+- CLI: `python -m faaster.compiler` ([compiler CLI](compiler-cli.md))
+- Tests: `tests/integration/test_compiler_image.py`, `tests/integration/test_compiler_signing.py`
 
 ## Conventions
 
@@ -28,7 +30,7 @@ operation bindings.
 | 0 | char[4] | magic `FAIM` |
 | 4 | u16 | format version (`1`) |
 | 6 | u16 | header size (`64`) |
-| 8 | u32 | image size in bytes |
+| 8 | u32 | image size in bytes (without the signature trailer) |
 | 12 | u32 | CRC32 (zlib / ISO-HDLC) of the whole image with this field set to 0 |
 | 16 | u16 | section count |
 | 18 | u16 | reserved |
@@ -179,6 +181,23 @@ Runtime rules:
 - A model OTA only rebinds handlers the firmware already has; new handler logic needs a
   firmware OTA.
 
-## Not in v1
+## Signature (64-byte trailer)
 
-The ECDSA P-256 signature of the image and the compiler CLI come in Part 3 of the compiler plan.
+A signed image is the format v1 image followed by 64 bytes: an ECDSA P-256 signature over
+SHA-256 of all the image bytes (offset 0 up to the header's image size), stored raw as `r || s`,
+32 bytes each, big-endian. The header does not change; the size field excludes the trailer and
+the CRC32 covers only the image, so a loader tells the two cases apart by length:
+
+- `length == image size` — unsigned;
+- `length == image size + 64` — signed;
+- anything else — rejected.
+
+Firmware rules:
+
+- A production build holds the public key and loads only signed images whose signature
+  verifies; an unsigned or badly signed image is rejected as a whole.
+- A development build may accept unsigned images.
+- The CRC32 is checked too; it catches flash corruption before the (slower) signature check.
+
+Keys are standard PEM: PKCS#8 private key, SubjectPublicKeyInfo public key
+(`python -m faaster.compiler keygen`, or the openssl commands in the [CLI guide](compiler-cli.md)).
