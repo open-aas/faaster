@@ -203,7 +203,7 @@ class AASParser:
             model_type = element.type_model
 
         if name is not None:
-            # items of a SubmodelElementList have no idShort (AASd-120): named by position
+            # items of a SubmodelElementList are named by position; their idShort is optional (AASd-117)
             element = element.model_copy(update={"id_short": name})
 
         logger.info(

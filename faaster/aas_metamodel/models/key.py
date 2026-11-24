@@ -64,3 +64,6 @@ class Key(DTO):
         KeyTypes.SUBMODEL_ELEMENT_COLLECTION,
         KeyTypes.SUBMODEL_ELEMENT_LIST,
     }
+
+    # AasReferables = AasIdentifiables + AasReferableNonIdentifiables (used by AASd-137)
+    AAS_REFERABLES: ClassVar[set] = AAS_IDENTIFIABLES | (FRAGMENT_KEYS - GENERIC_FRAGMENT_KEYS)

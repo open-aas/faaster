@@ -2,6 +2,7 @@
 
 
 from typing import Optional
+from pydantic import AwareDatetime
 from pydantic import field_validator, model_validator
 from faaster.aas_metamodel.models.constrained_string import ConstrainedString
 from faaster.aas_metamodel.models.has_data_specification import HasDataSpecification
@@ -23,12 +24,16 @@ class AdministrativeInformation(HasDataSpecification):
     :param version: version of the element
     :param creator: the subject ID of the subject responsible for making the element
     :param template_id: identifier of the template that guided the creation of the element.
+    :param created_at: time the element was created (xs:dateTimeStamp, V3.2)
+    :param updated_at: time the element was last updated (xs:dateTimeStamp, V3.2)
     """
 
     revision: Optional[ConstrainedString] = None
     version: Optional[ConstrainedString] = None
     creator: Optional[Reference] = None
     template_id: Optional[Identifier] = None
+    created_at: Optional[AwareDatetime] = None
+    updated_at: Optional[AwareDatetime] = None
 
     @field_validator("version", mode="before")
     @classmethod

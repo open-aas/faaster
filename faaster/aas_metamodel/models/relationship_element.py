@@ -1,6 +1,6 @@
 """Relationship element that can be annotated with additional data elements."""
 
-from typing import Literal
+from typing import Literal, Optional
 from pydantic import Field
 from faaster.aas_metamodel.models.model_type import ModelType
 from faaster.aas_metamodel.models.reference import Reference
@@ -19,5 +19,5 @@ class RelationshipElement(SubmodelElement):
     type_model: Literal[ModelType.RELATIONSHIP_ELEMENT] = Field(
         alias="modelType", default=ModelType.RELATIONSHIP_ELEMENT
     )
-    first: Reference
-    second: Reference
+    first: Optional[Reference] = None
+    second: Optional[Reference] = None

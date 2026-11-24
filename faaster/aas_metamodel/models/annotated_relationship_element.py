@@ -20,8 +20,8 @@ class AnnotatedRelationshipElement(SubmodelElement):
         alias="modelType", default=ModelType.ANNOTATED_RELATIONSHIP_ELEMENT
     )
     annotations: Optional[List[dict]] = []
-    first: Reference
-    second: Reference
+    first: Optional[Reference] = None
+    second: Optional[Reference] = None
 
     def __init__(self, **attrs):
         """Initialize an AnnotatedRelationshipElement by processing its annotations.

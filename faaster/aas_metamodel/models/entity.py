@@ -18,7 +18,7 @@ class Entity(SubmodelElement):
     :param statements: Describes statements applicable to the entity by a set of submodel elements,
     typically with a qualified value.
     :param entity_type: Describes whether the entity is a co-managed entity or a
-    self-managed entity.
+    self-managed entity. Optional since V3.1; without it AASd-014 does not apply.
     :param global_asset_id: Global identifier of the asset the entity is representing.
     :param specific_asset_ids: Reference to a specific asset ID representing a
     supplementary identifier
@@ -27,7 +27,7 @@ class Entity(SubmodelElement):
 
     type_model: Literal[ModelType.ENTITY] = Field(alias="modelType", default=ModelType.ENTITY)
     statements: Optional[List[dict]] = []
-    entity_type: EntityType
+    entity_type: Optional[EntityType] = None
     global_asset_id: Optional[Identifier] = None
     specific_asset_ids: Optional[List[SpecificAssetId]] = []
 
@@ -58,19 +58,15 @@ class Entity(SubmodelElement):
 
     @model_validator(mode="after")
     def validate_entity_type_restriction(self) -> "Entity":
-        """Validate AASd-014 constraint for entity type restrictions.
+        """Validate AASd-014: a self-managed entity has a globalAssetId or a specificAssetId.
+
+        Since V3.1 the constraint applies only to SelfManagedEntity; a co-managed entity or one
+        without entityType may carry asset ids.
 
         :param self: Instance of Entity.
         :return: The validated Entity instance.
         :raises InvalidFieldException: If the constraint AASd-014 is violated.
         """
-        if self.entity_type == "CoManagedEntity":
-            if self.global_asset_id or self.specific_asset_ids:
-                raise InvalidFieldException(
-                    detail="A co-managed entity has to have neither a globalAssetId nor a "
-                    "specificAssetId (Constraint AASd-014)"
-                )
-
         if self.entity_type == "SelfManagedEntity":
             if not self.global_asset_id and not self.specific_asset_ids:
                 raise InvalidFieldException(
