@@ -1,3 +1,16 @@
+## v1.0.0a5 (2026-11-24)
+
+### Feat
+
+- **binding**: read-only AID/AIMC asset binding with OPC UA driver
+- **compiler**: sign model images and add compiler CLI
+- add model image format v1 writer and reader
+- **compiler**: add ModelGraph, RecordingAddressSpace and diff against the asyncua server
+
+### Fix
+
+- bring metamodel validation to AAS V3.2
+
 ## v1.0.0a4 (2026-10-13)
 
 ### Feat
