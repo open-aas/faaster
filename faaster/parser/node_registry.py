@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
 from faaster.interfaces import INode
 from faaster.interfaces.types import FaasterVariantType
 from faaster.log import get_logger
@@ -50,6 +50,16 @@ class NodeMetadata:
         return f"_{self.level}"
 
 @dataclass
+class ValueNodeEntry:
+    """
+    OPC UA node holding the live value of a SubmodelElement,
+    addressed by (submodel id, idShortPath).
+    """
+    node: INode
+    value_type: Optional[str] = None
+
+
+@dataclass
 class OperationEntry:
     """Operação AAS registrada durante o parser, pronta para binding."""
     id_short: str
@@ -78,6 +88,9 @@ class NodeRegistry:
 
         # operações AAS por submodelo — submodel_id_short → [OperationEntry]
         self._operations: Dict[str, List[OperationEntry]] = {}
+
+        # value nodes of all Properties: (submodel_id, idShortPath) -> entry
+        self._value_nodes: Dict[Tuple[str, str], ValueNodeEntry] = {}
 
         self._aas_id_short: Optional[str] = None
 
@@ -135,6 +148,30 @@ class NodeRegistry:
 
     def get_operations(self, submodel_id_short: str) -> List[OperationEntry]:
         return self._operations.get(submodel_id_short, [])
+
+    def register_value_node(
+        self,
+        submodel_id: str,
+        id_short_path: str,
+        node: INode,
+        value_type: Optional[str] = None,
+    ) -> None:
+        """
+        Indexes the Value node of a SubmodelElement by idShortPath
+        (dot-separated, relative to the submodel), regardless of
+        category; used to read live values.
+        """
+        self._value_nodes[(submodel_id, id_short_path)] = ValueNodeEntry(
+            node=node,
+            value_type=value_type,
+        )
+
+    def get_value_node(
+        self,
+        submodel_id: str,
+        id_short_path: str,
+    ) -> Optional[ValueNodeEntry]:
+        return self._value_nodes.get((submodel_id, id_short_path))
 
     def register_submodel_node(self, id_short, node: INode):
         self._submodel_nodes[id_short] = node

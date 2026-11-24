@@ -11,6 +11,7 @@ from faaster.parser import AASParser, NodeRegistry
 from faaster.hda import HDAManagerFactory
 from faaster.extensions.interfaces import ISubmodelExtension
 from faaster.extensions.loader import ExtensionLoader
+from faaster.binding import AssetBinder
 
 logger = get_logger(__name__)
 
@@ -29,8 +30,9 @@ class AssetAdministrationShell:
         aas = AssetAdministrationShell(args)
         await aas.server.setup(args)
         await aas.server.build_address_space(args.modeling_file)
-        await aas.server.load_extension(args.config_sensor)
+        await aas.server.bind_assets()
         await aas.server.init_hda()
+        await aas.server.load_extension()
         await aas.server.run()
     """
 
@@ -51,12 +53,17 @@ class AssetAdministrationShell:
 
         self._extension_loader = ExtensionLoader(self._address_space, self._registry)
 
+        self._asset_binder: Optional[AssetBinder] = None
+        if getattr(args, "asset_binding", True):
+            self._asset_binder = AssetBinder(self._address_space, self._registry)
+
         self._server = OPCUAServer(
             opcua_server=self._opcua_server,
             address_space=self._address_space,
             parser=self._parser,
             hda_manager=self._hda_manager,
-            extension_loader=self._extension_loader
+            extension_loader=self._extension_loader,
+            asset_binder=self._asset_binder,
         )
 
         if args.url_database:

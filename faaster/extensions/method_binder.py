@@ -10,6 +10,8 @@ início, sem depender da ordem de carregamento das extensões.
 """
 from __future__ import annotations
 
+import inspect
+
 
 class MethodBinder:
     """
@@ -20,10 +22,14 @@ class MethodBinder:
     (comportamento equivalente ao BadNotImplemented do asyncua).
     """
 
-    __slots__ = ("_handler",)
+    __slots__ = ("_handler", "_is_coroutine_marker")
 
     def __init__(self) -> None:
         self._handler = None
+        # asyncua decides whether to await the callback with asyncio.iscoroutinefunction,
+        # which is False for instances with an async __call__: without the mark, the
+        # binder would run in a thread and the coroutine would never be awaited
+        inspect.markcoroutinefunction(self)
 
     def bind(self, handler) -> None:
         """Conecta o handler real (já decorado com uamethod)."""

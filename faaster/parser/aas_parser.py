@@ -56,6 +56,17 @@ class AASParser:
         self._creator = creator
         self._node_registry = node_registry
         self._historized_nodes: List[INode] = []
+        self._environment: Optional[Environment] = None
+
+    @property
+    def document(self) -> Optional[dict]:
+        """AAS V3 JSON-serialized form (camelCase keys) of the validated environment.
+
+        Source for the asset binding (AID/AIMC), which reads the model as plain JSON.
+        """
+        if self._environment is None:
+            return None
+        return self._environment.model_dump(by_alias=True, mode="json", exclude_none=True)
 
     async def parse(self, modeling_file: str) -> List[INode]:
         """
@@ -73,6 +84,7 @@ class AASParser:
 
         loader = LoaderFactory.create(modeling_file)
         environment = await loader.load(Path(modeling_file))
+        self._environment = environment
         root = await self._create_environment_node(environment)
 
         await self._parse_aas_list(root, environment)
@@ -350,6 +362,16 @@ class AASParser:
             element=element,
             address_space=self._address_space,
         )
+
+        if model_type == "Property" and node is not None and element.id_short:
+            # current_path = "<SubmodelIdShort>/<Coll>/..." → idShortPath "Coll.Prop"
+            parents = current_path.split("/")[1:]
+            self._node_registry.register_value_node(
+                submodel_id=submodel_id,
+                id_short_path=".".join([*parents, element.id_short]),
+                node=node,
+                value_type=element.value_type,
+            )
 
         dynamic, deprecated = is_dynamic(element)
         if dynamic and deprecated:
