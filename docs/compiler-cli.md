@@ -11,6 +11,9 @@ all of them. Exit code 0 on success, 1 on an error (bad image, bad key, failed s
 python -m faaster.compiler [-v] {compile,dump,keygen} ...
 ```
 
+`poetry install` also installs it as the `faaster-compile` command (same arguments); the examples
+below use the module form, which works without installing the project.
+
 ## Typical flow
 
 ```bash

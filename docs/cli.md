@@ -77,3 +77,9 @@ See [HDA](hda.md).
 | `--sources DIR` | Extensions directory analysed by `--validate-only` (default `sources`) |
 
 See [validation](validation.md).
+
+## Model compiler
+
+Compiling a model into a signed image for the C runtime is a separate command, not a
+`server.py` option: `faaster-compile` (installed by `poetry install`) or
+`python -m faaster.compiler`. See [compiler CLI](compiler-cli.md).
