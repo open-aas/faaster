@@ -1,0 +1,87 @@
+{
+  "submodels": [
+    {
+      "id": "urn:faaster:test:compiler-coverage",
+      "idShort": "Coverage",
+      "modelType": "Submodel",
+      "submodelElements": [
+        {
+          "modelType": "Range",
+          "idShort": "TemperatureRange",
+          "valueType": "xs:double",
+          "min": "-10.0",
+          "max": "60.0"
+        },
+        {
+          "modelType": "Blob",
+          "idShort": "Firmware",
+          "contentType": "application/octet-stream",
+          "value": "AAECAw=="
+        },
+        {
+          "modelType": "ReferenceElement",
+          "idShort": "Manufacturer",
+          "value": {
+            "type": "ExternalReference",
+            "keys": [{ "type": "GlobalReference", "value": "https://example.com/manufacturer" }]
+          }
+        },
+        {
+          "modelType": "RelationshipElement",
+          "idShort": "FeedsInto",
+          "first": {
+            "type": "ModelReference",
+            "keys": [
+              { "type": "Submodel", "value": "urn:faaster:test:compiler-coverage" },
+              { "type": "Range", "value": "TemperatureRange" }
+            ]
+          },
+          "second": {
+            "type": "ModelReference",
+            "keys": [
+              { "type": "Submodel", "value": "urn:faaster:test:compiler-coverage" },
+              { "type": "Property", "value": "Temperature" }
+            ]
+          }
+        },
+        {
+          "modelType": "BasicEventElement",
+          "idShort": "OverTemperature",
+          "observed": {
+            "type": "ModelReference",
+            "keys": [
+              { "type": "Submodel", "value": "urn:faaster:test:compiler-coverage" },
+              { "type": "Property", "value": "Temperature" }
+            ]
+          },
+          "direction": "output",
+          "state": "on"
+        },
+        {
+          "modelType": "SubmodelElementList",
+          "idShort": "Setpoints",
+          "typeValueListElement": "Property",
+          "valueTypeListElement": "xs:double",
+          "value": [
+            { "modelType": "Property", "valueType": "xs:double", "value": "20.0" },
+            { "modelType": "Property", "valueType": "xs:double", "value": "25.0" }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "Temperature",
+          "valueType": "xs:double",
+          "value": "21.5",
+          "qualifiers": [
+            { "type": "faaster:dynamic", "kind": "ValueQualifier", "valueType": "xs:boolean", "value": "true" }
+          ],
+          "extensions": [
+            { "name": "faaster:hda:mode", "value": "sample" },
+            { "name": "faaster:hda:levels", "value": "1min,1hour,1day" },
+            { "name": "faaster:hda:retention:raw", "value": "30 days" }
+          ]
+        }
+      ]
+    }
+  ]
+}

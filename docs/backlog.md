@@ -2,6 +2,17 @@
 
 ## Next
 
+- [x] Model compiler (WP1, ESP32-S3 port): `faaster/compiler/` turns an AAS model into a signed binary image
+  - [x] Part 1: `RecordingAddressSpace`, `ModelGraph` (with text dump) and `diff` against the asyncua server
+    - [x] Coverage fixture `tests/json-models/compiler-coverage.json` in the diff test: Range, Blob, RelationshipElement, BasicEventElement, SubmodelElementList, ReferenceElement (only in gitignored `models/` today) and a dynamic Property with a `faaster:hda:*` policy (virtual `Value@level` nodes)
+  - [x] Part 2: image format v1 (writer/reader, operation binding signature), round-trip tests, `docs/model-image-format.md`
+  - [x] Part 3: ECDSA P-256 signing, CLI (`dump` subcommand, `--dry-run` prints the output without writing the binary), docs and vault
+    - [x] Signature as a 64-byte trailer after the image (format v1 unchanged); firmware rejects unsigned images in production
+    - [x] Separate CLI `python -m faaster.compiler` (`compile`, `dump`, `keygen`), not a `server.py` option
+- [x] Make the compiler CLI discoverable: note in `docs/cli.md` and a `faaster-compile` console script
+- [ ] Use the AID (Asset Interfaces Description) and AIMC (Asset Interfaces Mapping Configuration) submodels to bind variables to the asset's data sources (today Faaster does not read them)
+- [ ] Parser quirk: some BrowseNames are passed as a str Enum (e.g. `KeyTypes.SUBMODEL`); OPC UA sends the value (`Submodel`), but Python-side paths and logs show the Enum name (found by the image round trip)
+- [ ] Possible bug: `AddressSpaceAdapter._to_ua_argument` (`faaster/infra/address_space.py:63`) sets `ua.Argument.DataType` to a bare int instead of a `NodeId`; clients reading a method's `InputArguments`/`OutputArguments` may fail to decode it (found by the compiler diff)
 
 ## Done
 

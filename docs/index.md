@@ -16,6 +16,8 @@ The [README](../README.md) is the product overview. These pages go deeper, one s
 | [Historical Data Access](hda.md) | `faaster:hda:*` policies, storage in TimescaleDB, HistoryRead |
 | [Security and discovery](security-and-discovery.md) | PKI, security policies, client approval, LDS and GDS |
 | [CLI reference](cli.md) | Every `server.py` option, grouped |
+| [Model image format](model-image-format.md) | Binary model image v1 for the C runtime (ESP32-S3), signature trailer |
+| [Compiler CLI](compiler-cli.md) | `python -m faaster.compiler`: compile, dump and keygen |
 | [Development](development.md) | Setup, tests, Docker, versioning, conventions and gotchas |
 | [Known gaps](known-gaps.md) | Where the code and the README disagree, features not implemented |
 | [Backlog](backlog.md) | Open and done work items |
