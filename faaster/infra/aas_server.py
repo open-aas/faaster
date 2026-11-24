@@ -4,6 +4,7 @@ from typing import Optional, List
 from asyncua import Server, Client, ua
 from asyncua.ua import BuildInfo, RegisteredServer, ApplicationType, LocalizedText, EndpointType
 
+from faaster.binding import AssetBinder
 from faaster.extensions import ExtensionLoader
 from faaster.gds import GDSClient, GDSCertificateClient, GDSRegistrationManager, ApplicationRecord
 from faaster.interfaces import IOPCUAServer, IAddressSpace
@@ -51,6 +52,7 @@ class OPCUAServer(IOPCUAServer):
         parser: AASParser,
         extension_loader: ExtensionLoader,
         hda_manager: Optional[IHDAManager] = None,
+        asset_binder: Optional[AssetBinder] = None,
     ) -> None:
         self._uri = "urn:faaster:server"
         self._opcua_server = opcua_server
@@ -63,6 +65,7 @@ class OPCUAServer(IOPCUAServer):
         self._extension_loader = extension_loader
         self._extensions_tasks: List[asyncio.Task] = []
         self._trust_store = None  # definido em setup() quando --pki-dir é fornecido
+        self._asset_binder = asset_binder
 
     async def set_history_storage(self, storage: IHDAStorage) -> None:
         self._opcua_server.iserver.history_manager.set_storage(storage)
@@ -189,6 +192,19 @@ class OPCUAServer(IOPCUAServer):
             historized_nodes=len(self._historized_nodes),
         )
 
+    async def bind_assets(self) -> None:
+        """
+        Builds the read-only asset → AAS binding (AID + AIMC) over the address
+        space already built. Connections to the asset open in run(), before the
+        extensions, so they already find the fed nodes.
+        """
+        if self._asset_binder is None:
+            logger.info("opcua_server.bind_assets.disabled")
+            return
+
+        mappings = self._asset_binder.configure(self._parser.document)
+        logger.info("opcua_server.bind_assets.done", mappings=mappings)
+
     async def load_extension(self) -> None:
         """
         Delegado ao ExtensionLoader — o servidor apenas
@@ -268,6 +284,9 @@ class OPCUAServer(IOPCUAServer):
                     name="faaster.auto_accept_clients",
                 )
 
+            if self._asset_binder is not None and not self._asset_binder.is_empty:
+                await self._asset_binder.start()
+
             for name, extension in self._extension_loader.instances.items():
                 task = asyncio.create_task(extension.init(), name=f'TaskSubmodel:{name}')
                 # init() runs in the background: its exception used to be silently lost
@@ -307,6 +326,9 @@ class OPCUAServer(IOPCUAServer):
         if self._hda_manager is not None:
             # grava as janelas do modo aggregate e encerra o pool do banco
             await self._hda_manager.stop()
+
+        if self._asset_binder is not None:
+            await self._asset_binder.stop()
 
         self._stop_event.set()
 

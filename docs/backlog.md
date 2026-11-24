@@ -14,6 +14,10 @@
   - [x] Fields/enums: AssetKind Role/Batch, AdministrativeInformation createdAt/updatedAt, optional Entity/entityType and RelationshipElement first/second, DateTimeUtc lastUpdate, mandatory EmbeddedDataSpecification/dataSpecification, Identifier (2048) and ContentType (128) lengths
   - [x] Constraints: AASd-021 (unique Qualifier/type), AASd-137, AASd-138, AASd-129 OperationVariable exception; drop stale AASd-090/AASd-120 text
 - [ ] Use the AID (Asset Interfaces Description) and AIMC (Asset Interfaces Mapping Configuration) submodels to bind variables to the asset's data sources (today Faaster does not read them)
+  - [x] Port the October binding work onto develop, without the HTTP/REST API: MethodBinder async fix (a6fc9f1), live address-space access (a299921), AID/AIMC binder with OPC UA driver (d69a228)
+  - [x] Read-only binding (asset → AAS only): AID 1.2 covers only readable/monitoring operations; reverse AIMC mappings are ignored with a warning
+  - [ ] Asset drivers for MQTT, Modbus TCP and HTTP
+- [ ] Cut release v1.0.0a5 with the read-only AID/AIMC binding and the OPC UA driver (MQTT/Modbus/HTTP drivers left for a later release)
 - [ ] Parser quirk: some BrowseNames are passed as a str Enum (e.g. `KeyTypes.SUBMODEL`); OPC UA sends the value (`Submodel`), but Python-side paths and logs show the Enum name (found by the image round trip)
 - [ ] Possible bug: `AddressSpaceAdapter._to_ua_argument` (`faaster/infra/address_space.py:63`) sets `ua.Argument.DataType` to a bare int instead of a `NodeId`; clients reading a method's `InputArguments`/`OutputArguments` may fail to decode it (found by the compiler diff)
 

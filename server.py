@@ -25,10 +25,11 @@ async def main(args: Namespace):
 
     await aas.server.setup(args)
     await aas.server.build_address_space(args.modeling_file)
+    await aas.server.bind_assets()
     await aas.server.init_hda()
     await aas.server.load_extension()
 
-    # Ctrl+C / docker stop: encerra extensões, API, binding e HDA (que grava
+    # Ctrl+C / docker stop: encerra extensões, binding e HDA (que grava
     # as amostras pendentes) antes de sair
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
