@@ -103,3 +103,29 @@ class AASElementCreator(IElementCreator):
 
     async def create_capability(self, parent, element, address_space):
         return await self._capability.create(parent, element, address_space)
+
+
+def build_element_creator() -> AASElementCreator:
+    """Wire one creator per AAS element type.
+
+    Shared by the server container and the model compiler so both map the
+    AAS model to the same address space.
+    """
+    return AASElementCreator(
+        aas=AASCreator(),
+        submodel=SubmodelCreator(),
+        prop=PropertyCreator(),
+        operation=OperationCreator(),
+        collection=CollectionCreator(),
+        rg=RangeCreator(),
+        mlp=MultiLanguagePropertyCreator(),
+        reference_element=ReferenceElementCreator(),
+        file=FileCreator(),
+        event=BasicEventElementCreator(),
+        concept_description=ConceptDescriptionCreator(),
+        element_list=SubmodelElementListCreator(),
+        entity=EntityCreator(),
+        relationship=RelationshipElementCreator(),
+        blob=BlobCreator(),
+        capability=CapabilityCreator(),
+    )

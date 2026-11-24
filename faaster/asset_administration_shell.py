@@ -6,25 +6,7 @@ from faaster.infra.aas_server import OPCUAServer
 from faaster.infra.address_space import AddressSpaceAdapter
 from faaster.log import get_logger
 from faaster.interfaces.idatabase import IHDAManager
-from faaster.parser.element_creator import AASElementCreator
-from faaster.parser.creators import (
-    AASCreator,
-    SubmodelCreator,
-    PropertyCreator,
-    OperationCreator,
-    CollectionCreator,
-    RangeCreator,
-    MultiLanguagePropertyCreator,
-    ReferenceElementCreator,
-    FileCreator,
-    BasicEventElementCreator,
-    ConceptDescriptionCreator,
-    SubmodelElementListCreator,
-    EntityCreator,
-    RelationshipElementCreator,
-    BlobCreator,
-    CapabilityCreator,
-)
+from faaster.parser.element_creator import build_element_creator
 from faaster.parser import AASParser, NodeRegistry
 from faaster.hda import HDAManagerFactory
 from faaster.extensions.interfaces import ISubmodelExtension
@@ -59,24 +41,7 @@ class AssetAdministrationShell:
         self._hda_manager: Optional[IHDAManager] = None
         self._registry = NodeRegistry()
 
-        self._element_creator = AASElementCreator(
-            aas=AASCreator(),
-            submodel=SubmodelCreator(),
-            prop=PropertyCreator(),
-            operation=OperationCreator(),
-            collection=CollectionCreator(),
-            rg=RangeCreator(),
-            mlp=MultiLanguagePropertyCreator(),
-            reference_element=ReferenceElementCreator(),
-            file=FileCreator(),
-            event=BasicEventElementCreator(),
-            concept_description=ConceptDescriptionCreator(),
-            element_list=SubmodelElementListCreator(),
-            entity=EntityCreator(),
-            relationship=RelationshipElementCreator(),
-            blob=BlobCreator(),
-            capability=CapabilityCreator(),
-        )
+        self._element_creator = build_element_creator()
 
         self._parser = AASParser(
             address_space=self._address_space,
