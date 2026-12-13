@@ -11,6 +11,9 @@ the raw table. A materializer task fills complete buckets on each level's schedu
 the recent refresh window (LEVEL_REFRESH.start_offset) to pick up late samples. A query joins the
 materialized buckets with buckets computed live from raw data after faaster_aggregates.
 materialized_until, like a real-time continuous aggregate (materialized_only = false).
+
+Aggregate mode writes one row per window into "{table}_agg", merged with the row already stored
+for that window by the same rules as TimescaleDatabase.
 """
 import asyncio
 import hashlib
@@ -54,6 +57,31 @@ _LEVEL_SQL = """
     WHERE source_timestamp >= ? AND source_timestamp < ? AND value IS NOT NULL
     GROUP BY 1
 """
+
+
+# aggregate-mode table of a node; lives next to its raw table, so switching modes in the model
+# does not delete the other mode's history (same suffix as TimescaleDatabase)
+_AGGREGATE_SUFFIX = "_agg"
+
+# how to merge a window with the one already stored (late samples); TimescaleDB's rules, with
+# GREATEST/LEAST as SQLite's scalar max()/min()
+_MERGE_VALUE: Dict[HDAFunction, str] = {
+    HDAFunction.mean: (
+        "(current.value * current.sample_count + excluded.value * excluded.sample_count)"
+        " / (current.sample_count + excluded.sample_count)"
+    ),
+    HDAFunction.sum: "current.value + excluded.value",
+    HDAFunction.max: "max(current.value, excluded.value)",
+    HDAFunction.min: "min(current.value, excluded.value)",
+    HDAFunction.last: (
+        "CASE WHEN excluded.last_timestamp >= current.last_timestamp"
+        " THEN excluded.value ELSE current.value END"
+    ),
+}
+
+
+def aggregate_table_name(table_name: str) -> str:
+    return f"{table_name}{_AGGREGATE_SUFFIX}"
 
 
 def level_table_name(table_name: str, level: str) -> str:
@@ -190,8 +218,6 @@ class SqliteDatabase(IDatabase):
         semantic_id: Optional[str],
         policy: Optional[AggregationPolicy],
     ) -> None:
-        if policy is not None and policy.is_aggregate:
-            raise NotImplementedError("SQLite HDA backend: aggregate mode is not implemented yet")
         await self._run(
             self._create_node_table,
             table_name, index, id_short, submodel, submodel_id, path, semantic_id, policy,
@@ -248,6 +274,11 @@ class SqliteDatabase(IDatabase):
                 now,
                 now,
             ))
+            if policy is not None and policy.is_aggregate:
+                # level tables stay untouched, like the views in TimescaleDatabase
+                self._create_aggregate_table(aggregate_table_name(table_name))
+                self._conn.execute("COMMIT")
+                return
             # like the hypertable: duplicate timestamps are kept, the index serves the range reads
             self._conn.execute(f"""
                 CREATE TABLE IF NOT EXISTS "{table_name}" (
@@ -265,6 +296,19 @@ class SqliteDatabase(IDatabase):
         except BaseException:
             self._conn.execute("ROLLBACK")
             raise
+
+    def _create_aggregate_table(self, aggregate_table: str) -> None:
+        self._conn.execute(f"""
+            CREATE TABLE IF NOT EXISTS "{aggregate_table}" (
+                bucket                INTEGER  NOT NULL,
+                aggregation_window    TEXT     NOT NULL,
+                aggregation_function  TEXT     NOT NULL,
+                value                 REAL     NOT NULL,
+                sample_count          INTEGER  NOT NULL,
+                last_timestamp        INTEGER  NOT NULL,
+                PRIMARY KEY (bucket, aggregation_window, aggregation_function)
+            )
+        """)
 
     def _sync_levels(self, table_name: str, levels: List[str], now: int) -> None:
         """
@@ -407,7 +451,23 @@ class SqliteDatabase(IDatabase):
         window: str,
         function: HDAFunction,
     ) -> None:
-        raise NotImplementedError("SQLite HDA backend: aggregate mode is not implemented yet")
+        await self._run(
+            self._conn.execute,
+            f"""
+            INSERT INTO "{aggregate_table_name(table_name)}" AS current
+                (bucket, aggregation_window, aggregation_function,
+                 value, sample_count, last_timestamp)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (bucket, aggregation_window, aggregation_function) DO UPDATE SET
+                value          = {_MERGE_VALUE[function]},
+                sample_count   = current.sample_count + excluded.sample_count,
+                last_timestamp = max(current.last_timestamp, excluded.last_timestamp)
+            """,
+            (
+                to_micros(result.bucket), window, function.value,
+                float(result.value), result.sample_count, to_micros(result.last_timestamp),
+            ),
+        )
 
     async def query(
         self,
@@ -527,4 +587,44 @@ class SqliteDatabase(IDatabase):
         function: HDAFunction,
         reverse: bool = False,
     ) -> List[Dict]:
-        raise NotImplementedError("SQLite HDA backend: aggregate mode is not implemented yet")
+        rows = await self._run(
+            self._fetch_aggregate, table_name, start, end, limit, window, function, reverse
+        )
+        return [
+            {
+                "bucket": from_micros(bucket),
+                "value": value,
+                "sample_count": count,
+                "last_timestamp": from_micros(last),
+            }
+            for bucket, value, count, last in rows
+        ]
+
+    def _fetch_aggregate(
+        self,
+        table_name: str,
+        start: Optional[datetime],
+        end: Optional[datetime],
+        limit: int,
+        window: str,
+        function: HDAFunction,
+        reverse: bool,
+    ) -> List[tuple]:
+        """Windows of one window/function with start <= bucket <= end, ascending or reversed."""
+        conditions = ["aggregation_window = ?", "aggregation_function = ?"]
+        params: List[Any] = [window, function.value]
+        if start is not None:
+            conditions.append("bucket >= ?")
+            params.append(to_micros(start))
+        if end is not None:
+            conditions.append("bucket <= ?")
+            params.append(to_micros(end))
+        params.append(limit)
+        order = "DESC" if reverse else "ASC"
+        return self._conn.execute(f"""
+            SELECT bucket, value, sample_count, last_timestamp
+            FROM "{aggregate_table_name(table_name)}"
+            WHERE {' AND '.join(conditions)}
+            ORDER BY bucket {order}
+            LIMIT ?
+        """, params).fetchall()

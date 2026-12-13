@@ -83,21 +83,11 @@ async def test_calls_run_in_one_dedicated_thread(sqlite_db):
     assert names.pop().startswith("faaster-sqlite")
 
 
-async def test_aggregate_mode_is_not_implemented_yet(sqlite_db):
-    policy = extract_policy([
-        ext("faaster:hda:mode", "aggregate"),
-        ext("faaster:hda:window", "15min"),
-        ext("faaster:hda:function", "mean"),
-    ])
-    with pytest.raises(NotImplementedError):
-        await create(sqlite_db, policy)
-
-
-async def test_storage_writes_and_reads_history_through_sqlite(sqlite_db):
+async def test_storage_writes_and_reads_history_through_sqlite(tmp_path):
     """HDAStorage end to end on SQLite: OPC UA DataValues in, HistoryRead (raw) out."""
     registry = NodeRegistry()
-    hda = HDAStorage(db=sqlite_db, registry=registry, clock=Clock(at(20)))
-    await hda.init()
+    hda = HDAStorage(db=SqliteDatabase(path=tmp_path / "hda.db"), registry=registry, clock=Clock(at(20)))
+    await hda.init()  # connects the database, as in production
     try:
         plain = register(registry, "Plain")
         await hda.new_historized_node(node_id(plain), period=None)
@@ -110,8 +100,7 @@ async def test_storage_writes_and_reads_history_through_sqlite(sqlite_db):
         assert [dv.SourceTimestamp for dv in data_values] == [at(1), at(2), at(3)]
         assert cont is None
     finally:
-        for task in [*hda._tasks, hda._writer]:
-            task.cancel()
+        await hda.stop()
 
 
 # -----------------------------------------------------------------------------
