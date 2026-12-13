@@ -10,6 +10,7 @@ from faaster.hda.policies import extract_policy
 from faaster.hda.storage import HDAStorage
 from faaster.infra.database_sqlite import (
     database_path,
+    SqliteDatabase,
     from_micros,
     to_micros,
 )
@@ -111,3 +112,111 @@ async def test_storage_writes_and_reads_history_through_sqlite(sqlite_db):
     finally:
         for task in [*hda._tasks, hda._writer]:
             task.cancel()
+
+
+# -----------------------------------------------------------------------------
+# Sample mode levels
+# -----------------------------------------------------------------------------
+
+def sample_policy(levels):
+    return extract_policy([ext("faaster:hda:levels", levels)])
+
+
+def tables(path):
+    conn = sqlite3.connect(path)
+    try:
+        return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        conn.close()
+
+
+def materialized_until(path, level):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute(
+            "SELECT materialized_until FROM faaster_aggregates WHERE view_name = ?", (f"{TABLE}_{level}",)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+START = datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc)
+
+
+async def insert_minutes(db, minutes, offset=0):
+    for minute in range(minutes):
+        await db.insert(TABLE, float(minute + offset), START + timedelta(minutes=minute), 11)
+
+
+async def test_levels_follow_the_policy_across_starts(sqlite_db, tmp_path):
+    db_file = tmp_path / "hda.db"
+    await create(sqlite_db, sample_policy("1min,1hour"))
+    assert {f"{TABLE}_1min", f"{TABLE}_1hour"} <= tables(db_file)
+
+    await insert_minutes(sqlite_db, 3)
+    await sqlite_db.materialize(now=START + timedelta(hours=2), force=True)
+    await create(sqlite_db, sample_policy("1min,1day"))  # 1hour removed, 1day added, 1min kept
+
+    names = tables(db_file)
+    assert f"{TABLE}_1hour" not in names
+    assert f"{TABLE}_1day" in names
+    assert materialized_until(db_file, "1min") is not None   # kept with its data
+    assert materialized_until(db_file, "1day") is None       # new: backfilled by the materializer
+
+    await create(sqlite_db, None)
+    assert not any(name.startswith(f"{TABLE}_") for name in tables(db_file))
+
+
+async def test_materializer_closes_only_complete_buckets(sqlite_db, tmp_path):
+    await create(sqlite_db, sample_policy("1min"))
+    await insert_minutes(sqlite_db, 5)
+
+    # 10:05:30 - end_offset (1 min) -> buckets up to 10:04 are complete
+    await sqlite_db.materialize(now=START + timedelta(minutes=5, seconds=30), force=True)
+    assert materialized_until(tmp_path / "hda.db", "1min") == to_micros(START + timedelta(minutes=4))
+
+    rows = await sqlite_db.query(TABLE, START, START + timedelta(hours=1), 10, level="1min")
+    assert [r["avg_value"] for r in rows] == [0.0, 1.0, 2.0, 3.0, 4.0]  # 10:04 computed live
+
+
+async def test_late_samples_inside_the_refresh_window_are_rematerialized(sqlite_db):
+    await create(sqlite_db, sample_policy("1min"))
+    await insert_minutes(sqlite_db, 5)
+    now = START + timedelta(minutes=6)
+    await sqlite_db.materialize(now=now, force=True)
+
+    await sqlite_db.insert(TABLE, 10.0, START + timedelta(minutes=2, seconds=30), 11)  # late sample
+    await sqlite_db.materialize(now=now, force=True)
+
+    [bucket] = await sqlite_db.query(
+        TABLE, START + timedelta(minutes=2), START + timedelta(minutes=2), 10, level="1min"
+    )
+    assert (bucket["avg_value"], bucket["sample_count"]) == (6.0, 2)
+
+
+async def test_materializer_respects_each_level_schedule(sqlite_db, tmp_path):
+    await create(sqlite_db, sample_policy("1min,1hour"))
+    await insert_minutes(sqlite_db, 3)
+    await sqlite_db.materialize(now=START + timedelta(hours=3))
+    first = materialized_until(tmp_path / "hda.db", "1hour")
+
+    await insert_minutes(sqlite_db, 3)
+    # 1hour runs every hour: 10 minutes later it is skipped, 1min runs
+    await sqlite_db.materialize(now=START + timedelta(hours=3, minutes=10))
+    assert materialized_until(tmp_path / "hda.db", "1hour") == first
+    assert materialized_until(tmp_path / "hda.db", "1min") == to_micros(START + timedelta(hours=3, minutes=9))
+
+
+async def test_restart_keeps_materialized_levels(tmp_path):
+    db = SqliteDatabase(path=tmp_path / "hda.db")
+    await db.connect()
+    await create(db, sample_policy("1min"))
+    await insert_minutes(db, 3)
+    await db.materialize(now=START + timedelta(hours=1), force=True)
+    await db.disconnect()
+
+    await db.connect()
+    await create(db, sample_policy("1min"))
+    rows = await db.query(TABLE, START, START + timedelta(hours=1), 10, level="1min")
+    await db.disconnect()
+    assert [r["avg_value"] for r in rows] == [0.0, 1.0, 2.0]
