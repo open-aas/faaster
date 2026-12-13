@@ -6,7 +6,7 @@
   - [x] Part 0: decouple the storage from TimescaleDB (`faaster/hda/naming.py`, rename `TimescaleHDAStorage` to `HDAStorage`), no behaviour change
   - [x] Part 1: `SqliteDatabase` raw tables (stdlib `sqlite3`, one dedicated thread, WAL), `--db-backend sqlite --db-url <path>`, storage tests run on both backends
   - [x] Part 2: sample mode: per-level tables (avg/max/min/sum/sum2/n), incremental materializer, live open bucket, `faaster_aggregates` reconciliation (drop/backfill)
-  - [ ] Part 3: aggregate mode: `insert_aggregate` upsert with the Timescale merge rules, `query_aggregate`
+  - [x] Part 3: aggregate mode: `insert_aggregate` upsert with the Timescale merge rules, `query_aggregate`
   - [ ] Part 4: retention (periodic DELETE), docs (`docs/hda.md`, README, CLI) and vault
 - [x] Fix the README: Python 3.12+, `faaster:dynamic` instead of `VARIABLE`, AAS V3.2, `compiler/` and `validation/` in the structure, Model Compiler section
 - [ ] Security (release v1.0.0a5 audit, risk accepted for the release, unverified candidates):
