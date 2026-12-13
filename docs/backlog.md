@@ -2,6 +2,13 @@
 
 ## Next
 
+- [x] Fix the README: Python 3.12+, `faaster:dynamic` instead of `VARIABLE`, AAS V3.2, `compiler/` and `validation/` in the structure, Model Compiler section
+- [ ] Security (release v1.0.0a5 audit, risk accepted for the release, unverified candidates):
+  - [ ] `compiler keygen` writes the unencrypted private key with the umask before the chmod (permission window)
+  - [ ] `compiler dump` prints raw control bytes of an unverified image, which can spoof the `signature: valid` line in a terminal
+  - [ ] A crafted 216-byte image makes the Python reader loop up to 2^32 times (`_Image.value()` count from the file)
+  - [ ] An out-of-range asset value through the binding makes reads of the bound node fail with `BadInternalError`
+  - [ ] Finish the audit: server surface (h3-server) not reviewed (`security/release-v1.0.0a5-2026-11-24/`)
 - [x] Model compiler (WP1, ESP32-S3 port): `faaster/compiler/` turns an AAS model into a signed binary image
   - [x] Part 1: `RecordingAddressSpace`, `ModelGraph` (with text dump) and `diff` against the asyncua server
     - [x] Coverage fixture `tests/json-models/compiler-coverage.json` in the diff test: Range, Blob, RelationshipElement, BasicEventElement, SubmodelElementList, ReferenceElement (only in gitignored `models/` today) and a dynamic Property with a `faaster:hda:*` policy (virtual `Value@level` nodes)
@@ -17,7 +24,7 @@
   - [x] Port the October binding work onto develop, without the HTTP/REST API: MethodBinder async fix (a6fc9f1), live address-space access (a299921), AID/AIMC binder with OPC UA driver (d69a228)
   - [x] Read-only binding (asset → AAS only): AID 1.2 covers only readable/monitoring operations; reverse AIMC mappings are ignored with a warning
   - [ ] Asset drivers for MQTT, Modbus TCP and HTTP
-- [ ] Cut release v1.0.0a5 with the read-only AID/AIMC binding and the OPC UA driver (MQTT/Modbus/HTTP drivers left for a later release)
+- [x] Cut release v1.0.0a5 with the read-only AID/AIMC binding and the OPC UA driver (MQTT/Modbus/HTTP drivers left for a later release)
 - [ ] Parser quirk: some BrowseNames are passed as a str Enum (e.g. `KeyTypes.SUBMODEL`); OPC UA sends the value (`Submodel`), but Python-side paths and logs show the Enum name (found by the image round trip)
 - [ ] Possible bug: `AddressSpaceAdapter._to_ua_argument` (`faaster/infra/address_space.py:63`) sets `ua.Argument.DataType` to a bare int instead of a `NodeId`; clients reading a method's `InputArguments`/`OutputArguments` may fail to decode it (found by the compiler diff)
 

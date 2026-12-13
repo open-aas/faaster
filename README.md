@@ -5,9 +5,9 @@
 > An open-source Python framework for automated deployment of Reactive Asset Administration Shell (Type 2) over OPC UA.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org)
+[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org)
 [![OPC UA](https://img.shields.io/badge/OPC%20UA-Type%202-green)](https://opcfoundation.org)
-[![AAS](https://img.shields.io/badge/AAS-V3%20IDTA--01001--3--0-orange)](https://industrialdigitaltwin.org)
+[![AAS](https://img.shields.io/badge/AAS-V3.2%20IDTA--01001-orange)](https://industrialdigitaltwin.org)
 
 ---
 
@@ -31,8 +31,8 @@ live in [`docs/`](docs/index.md).
 
 ## Key Features
 
-- **Automatic AAS V3 Parser** — Parses the AAS V3 metamodel (JSON) and maps it to an OPC UA address space, including full validation of AASd constraints defined in IDTA-01001-3-0
-- **Selective HDA** — Enables Historical Data Access for variables marked as `VARIABLE` in the metamodel, with configurable time-series backends (TimescaleDB)
+- **Automatic AAS V3 Parser** — Parses the AAS V3 metamodel (JSON) and maps it to an OPC UA address space, including full validation of the AASd constraints of AAS V3.2 (IDTA-01001)
+- **Selective HDA** — Enables Historical Data Access for dynamic variables (Qualifier `faaster:dynamic`), with configurable time-series backends (TimescaleDB)
 - **Policy-driven storage** — HDA aggregation and retention policies defined directly in the AAS model via `Extension` elements (`faaster:hda:*`), aligned with industrial standards such as IEC 61000-4-30 and ANEEL Module 8
 - **Threshold-based OPC UA events** — Configurable event generation via JSON configuration file, with custom `EventType` derived from `BaseEventType`
 - **Declarative asset binding** — Connects the AAS to the physical asset from the *Asset Interfaces Description* (IDTA 02017) and *Asset Interfaces Mapping Configuration* (IDTA 02027) submodels, with no asset-specific code; built-in OPC UA client driver, other protocols as plugins
@@ -221,7 +221,7 @@ never recreated.
 
 ### Requirements
 
-- Python 3.11+
+- Python 3.12+
 - Docker (recommended for TimescaleDB)
 
 ### Installation
@@ -488,6 +488,24 @@ class ConditionMonitoring(ISubmodelExtension):
 
 ---
 
+## Model Compiler
+
+`faaster-compile` (or `python -m faaster.compiler`) compiles an AAS model into a signed binary
+model image for the C runtime on microcontrollers (ESP32-S3). It reuses Faaster's loader and
+parser, so the image holds the same address space the Python server builds. It is separate from
+`server.py` and starts no server.
+
+```bash
+faaster-compile keygen --private keys/faaster.pem --public keys/faaster.pub.pem
+faaster-compile compile models/my_asset.json -o build/my_asset.faim --key keys/faaster.pem
+faaster-compile dump build/my_asset.faim --pub keys/faaster.pub.pem
+```
+
+See [`docs/compiler-cli.md`](docs/compiler-cli.md) and
+[`docs/model-image-format.md`](docs/model-image-format.md).
+
+---
+
 ## CLI Reference
 
 ```
@@ -584,6 +602,7 @@ faaster/
 │   ├── binder.py        — AssetBinder: read-only asset → AAS mappings
 │   └── drivers/         — IAssetDriver, OPC UA client driver, entry-point plugins
 ├── cli/                 — CLI argument parsing
+├── compiler/            — model compiler: AAS model → signed binary image for the C runtime (little-faaster)
 ├── extensions/          — Extension loader, context and interfaces
 ├── gds/                 — GDS client, registration manager, certificate client
 │   ├── client.py        — GDSClient: DirectoryType methods (§6.5)
@@ -601,6 +620,7 @@ faaster/
 │   ├── certificate_manager.py — CertificateManager: Pull Management workflow
 │   ├── crypto_utils.py        — RSA key/cert generation, CSR, thumbprint
 │   └── server_security.py     — Security policy mapping, TrustStore, auto-accept
+├── validation/          — model and extension validation report (`--validate-only`)
 ├── asset_administration_shell.py  — dependency container
 models/                  — place your AAS JSON models here
 sources/                 — place your submodel extension scripts or packages here
