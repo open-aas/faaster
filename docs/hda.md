@@ -1,8 +1,9 @@
 # Historical Data Access (HDA)
 
-HDA stores the history of dynamic properties in TimescaleDB and serves it through the standard
-OPC UA HistoryRead service. It is enabled with `--url-database`; without it the server runs with no
-history.
+HDA stores the history of dynamic properties in TimescaleDB, or in SQLite on edge gateways
+(Raspberry Pi and similar), and serves it through the standard OPC UA HistoryRead service. It is
+enabled with `--url-database`; without it the server runs with no history. Both backends implement
+`IDatabase` with the same tables, policies and HistoryRead results (see [Backends](#backends)).
 
 ## Components
 
@@ -13,7 +14,9 @@ history.
 | `faaster/hda/manager.py` | `HDAManager` — initializes storage, historizes nodes, enables reads on `Value@level` |
 | `faaster/hda/storage.py` | `HDAStorage` — asyncua history storage: write queue, aggregate windows, HistoryRead |
 | `faaster/hda/buffer.py` | `AggregateBuffer` — in-memory windows of the aggregate mode |
+| `faaster/hda/naming.py` | Backend-neutral node index and table name (md5 of `submodel_id::path`) |
 | `faaster/infra/database_timescale.py` | `TimescaleDatabase` — DB creation, hypertables, continuous aggregates, policies |
+| `faaster/infra/database_sqlite.py` | `SqliteDatabase` — level tables, materializer, retention, in one dedicated thread |
 
 ## Flow
 
@@ -80,6 +83,21 @@ rejected at startup.
 - **HistoryRead**: `NumValuesPerNode = 0` means unlimited; reverse reads and continuation points are
   supported.
 
+## Backends
+
+| | TimescaleDB (`postgresql://…`) | SQLite (`sqlite:///path/hda.db`) |
+|---|---|---|
+| Raw samples | hypertable, compressed after 7 days | table indexed on the timestamp (µs UTC); no compression |
+| Levels | continuous aggregates with real-time aggregation | `{table}_{level}` tables (sum, sum², max, min, count) filled by a materializer task on the same refresh schedule (`LEVEL_REFRESH`); buckets after `materialized_until` are computed live from raw at query time |
+| `stddev` | `STDDEV` | sample standard deviation from sum and sum of squares, in Python |
+| Retention | TimescaleDB retention jobs (calendar months/years) | hourly `DELETE` (months = 30 days, years = 365 days); the file does not shrink, freed pages are reused |
+| Concurrency | connection pool | one connection in one dedicated thread; one Faaster process per file |
+| Database | `--db-name`, created if missing | the file in the URL, created if missing (its directory must exist); `--db-name` is ignored |
+
+The SQLite connection runs in WAL mode with `synchronous=NORMAL`: a power cut can lose the last
+commits, never corrupt the file. The contract tests (`tests/integration/test_hda_backends.py`) run
+the same cases on both backends.
+
 ## Changing a policy
 
 Policies are reconciled on every startup. Refresh and retention jobs are always recreated; a level's
@@ -105,5 +123,13 @@ docker-compose -f docker-compose-dev.yaml up
 python server.py -m models/my_asset.json \
   --url-database postgresql://faaster:faaster@localhost:5432 --db-backend timescaledb
 ```
+
+## Running on SQLite (edge)
+
+```bash
+python server.py -m models/my_asset.json --url-database sqlite:///var/lib/faaster/hda.db
+```
+
+No database server is needed; the backend is inferred from the `sqlite://` scheme.
 
 The project skill `.claude/skills/faaster-hda-policy/` covers policy authoring for agents.

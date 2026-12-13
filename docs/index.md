@@ -13,7 +13,7 @@ The [README](../README.md) is the product overview. These pages go deeper, one s
 | [AAS → OPC UA mapping](aas-opcua-mapping.md) | Loaders, parser, element creators, node registry, address-space layout |
 | [Submodel extensions](extensions.md) | Writing `sources/` extensions, `SubmodelContext`, binding Operations |
 | [Validation](validation.md) | `--validate-only` pipeline stages, report formats, exit code |
-| [Historical Data Access](hda.md) | `faaster:hda:*` policies, storage in TimescaleDB, HistoryRead |
+| [Historical Data Access](hda.md) | `faaster:hda:*` policies, storage in TimescaleDB or SQLite (edge), HistoryRead |
 | [Security and discovery](security-and-discovery.md) | PKI, security policies, client approval, LDS and GDS |
 | [CLI reference](cli.md) | Every `server.py` option, grouped |
 | [Model image format](model-image-format.md) | Binary model image v1 for the C runtime (ESP32-S3), signature trailer |

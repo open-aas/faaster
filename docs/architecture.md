@@ -63,7 +63,7 @@ because the manager needs the server to historize nodes.
 ```
 server.py, faaster/cli/              entry point and arguments
 faaster/asset_administration_shell   wiring
-faaster/infra/                       asyncua + TimescaleDB implementations
+faaster/infra/                       asyncua, TimescaleDB and SQLite implementations
 faaster/parser/  faaster/loader/     model → address space
 faaster/aas_metamodel/               Pydantic AAS V3 models + AASd constraint validators
 faaster/hda/                         policies, buffers, storage, manager

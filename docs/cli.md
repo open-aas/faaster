@@ -54,9 +54,9 @@ See [security and discovery](security-and-discovery.md).
 
 | Option | Default | Description |
 |---|---|---|
-| `--url-database URL` | — | Enables HDA (`postgresql://user:pass@host:port`) |
-| `--db-backend` | — | `timescaledb` (`mongodb` is not implemented) |
-| `--db-name` | value of `--aas_id` | Database name, created if missing |
+| `--url-database URL` | — | Enables HDA (`postgresql://user:pass@host:port`, or `sqlite:///path/hda.db` on the edge) |
+| `--db-backend` | — | `timescaledb`, `sqlite` (`mongodb` is not implemented); inferred from the URL scheme |
+| `--db-name` | value of `--aas_id` | Database name, created if missing (not used by `sqlite`) |
 
 See [HDA](hda.md).
 

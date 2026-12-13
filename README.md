@@ -32,7 +32,7 @@ live in [`docs/`](docs/index.md).
 ## Key Features
 
 - **Automatic AAS V3 Parser** — Parses the AAS V3 metamodel (JSON) and maps it to an OPC UA address space, including full validation of the AASd constraints of AAS V3.2 (IDTA-01001)
-- **Selective HDA** — Enables Historical Data Access for dynamic variables (Qualifier `faaster:dynamic`), with configurable time-series backends (TimescaleDB)
+- **Selective HDA** — Enables Historical Data Access for dynamic variables (Qualifier `faaster:dynamic`), with configurable time-series backends (TimescaleDB, or SQLite on edge gateways)
 - **Policy-driven storage** — HDA aggregation and retention policies defined directly in the AAS model via `Extension` elements (`faaster:hda:*`), aligned with industrial standards such as IEC 61000-4-30 and ANEEL Module 8
 - **Threshold-based OPC UA events** — Configurable event generation via JSON configuration file, with custom `EventType` derived from `BaseEventType`
 - **Declarative asset binding** — Connects the AAS to the physical asset from the *Asset Interfaces Description* (IDTA 02017) and *Asset Interfaces Mapping Configuration* (IDTA 02027) submodels, with no asset-specific code; built-in OPC UA client driver, other protocols as plugins
@@ -194,6 +194,10 @@ Variables with HDA policies automatically get virtual OPC UA nodes (`Value@1min`
   refreshed from the last minutes/hours/days of raw data (`1day`: 4 days), so the raw retention
   (and the level's own retention) must be longer than that — the model is rejected otherwise.
   `faaster:hda:window` is required in aggregate mode.
+- **Backends**: TimescaleDB, or SQLite on edge gateways (Raspberry Pi and similar) with no
+  database server. SQLite keeps the same tables, policies and HistoryRead results: levels are
+  tables filled by a materializer on the same refresh schedule (completed live at query time) and
+  retention is an hourly `DELETE`. See [`docs/hda.md`](docs/hda.md#backends) for the differences.
 
 ### Changing a policy
 
@@ -258,6 +262,12 @@ python server.py \
   --port 4840
 ```
 
+### With HDA on SQLite (edge)
+
+```bash
+python server.py -m models/my_asset.json --url-database sqlite:///var/lib/faaster/hda.db
+```
+
 Stop the server with Ctrl+C (SIGINT) or SIGTERM (`docker stop`): extensions are stopped and the HDA
 writes pending samples and the open aggregate windows before exiting.
 
@@ -277,6 +287,7 @@ The HDA integration tests (`tests/integration/test_hda_*.py`) run against a real
 throwaway container (`timescale/timescaledb:latest-pg17`, or `FAASTER_TEST_TIMESCALE_IMAGE`) is
 started with Docker, or an existing server is used with
 `FAASTER_TEST_TIMESCALE_URL=postgresql://user:pass@host:5432`. Without either, they are skipped.
+The SQLite tests need neither, and the contract tests (`test_hda_backends.py`) run on both backends.
 
 ---
 
@@ -543,8 +554,8 @@ Security:
 
 Historical Data Access (HDA):
   --url-database URL            Time-series database connection URL
-  --db-backend BACKEND          Database backend: timescaledb (default: inferred)
-  --db-name NAME                Database name (default: AAS idShort)
+  --db-backend BACKEND          Database backend: timescaledb, sqlite (default: inferred)
+  --db-name NAME                Database name (default: AAS idShort; not used by sqlite)
 
 OPC UA Server Identity:
   --product-uri URI             Product URI exposed in BuildInfo
