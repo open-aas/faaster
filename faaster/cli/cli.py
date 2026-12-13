@@ -7,6 +7,7 @@ from faaster.security.server_security import SecurityPolicy, SecurityMode
 class DatabaseBackend(str, Enum):
     mongodb = "mongodb"
     timescaledb = "timescaledb"
+    sqlite = "sqlite"
 
     def __str__(self) -> str:
         return self.value
@@ -23,6 +24,7 @@ def aas_parser_arguments() -> Namespace:
             "Examples:\n"
             "  faaster -m model.json --port 4840\n"
             "  faaster -m model.json --url-database mongodb://localhost:27017 --db-backend mongodb\n"
+            "  faaster -m model.json --url-database sqlite:///var/lib/faaster/hda.db\n"
             "  faaster -m model.json --url-discovery opc.tcp://localhost:4840 --debug\n"
         ),
         formatter_class=__import__('argparse').RawDescriptionHelpFormatter
@@ -319,7 +321,8 @@ def aas_parser_arguments() -> Namespace:
         help=(
             "Connection URL of the time-series database backend used for HDA. "
             "MongoDB example: mongodb://user:pass@localhost:27017. "
-            "TimescaleDB example: postgresql://user:pass@localhost:5432/dbname."
+            "TimescaleDB example: postgresql://user:pass@localhost:5432/dbname. "
+            "SQLite (edge) example: sqlite:///var/lib/faaster/hda.db (absolute path of the file)."
         )
     )
     database.add_argument(
@@ -347,7 +350,8 @@ def aas_parser_arguments() -> Namespace:
         metavar="NAME",
         help=(
             "Database name to use for HDA storage. "
-            "If not provided, the AAS idShort is used as the database name."
+            "If not provided, the AAS idShort is used as the database name. "
+            "Not used by sqlite, whose file is given in --url-database."
         )
     )
 
@@ -468,6 +472,7 @@ def _infer_backend(url: str) -> DatabaseBackend:
 
     mongodb://...      → DatabaseBackend.mongodb
     postgresql://...   → DatabaseBackend.timescaledb
+    sqlite://...       → DatabaseBackend.sqlite
     """
     url_lower = url.lower()
 
@@ -476,6 +481,9 @@ def _infer_backend(url: str) -> DatabaseBackend:
 
     if url_lower.startswith("postgresql") or url_lower.startswith("postgres"):
         return DatabaseBackend.timescaledb
+
+    if url_lower.startswith("sqlite://"):
+        return DatabaseBackend.sqlite
 
     raise SystemExit(
         f"error: could not infer database backend from URL '{url}'. "

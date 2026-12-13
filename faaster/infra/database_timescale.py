@@ -3,7 +3,9 @@ from typing import Any, Dict, List, Optional, Set
 
 from faaster.interfaces.idatabase import IDatabase
 from faaster.hda.buffer import WindowResult
-from faaster.hda.policies import AggregationPolicy, HDAFunction, LEVEL_REFRESH, WINDOW_SECONDS
+from faaster.hda.policies import (
+    AggregationPolicy, HDAFunction, LEVEL_REFRESH, WINDOW_SECONDS, retention_text,
+)
 from faaster.log import get_logger
 
 import asyncio
@@ -83,14 +85,6 @@ def _relation(name: str) -> str:
     if not _RELATION_NAME.match(name):
         raise ValueError(f"invalid relation name: {name!r}")
     return f"'\"{name}\"'"
-
-
-def _retention_text(policy: Optional[AggregationPolicy]) -> Optional[str]:
-    if policy is None:
-        return None
-    if policy.is_aggregate:
-        return policy.retention_aggregate
-    return ",".join(f"{level}={kept or 'none'}" for level, kept in policy.retention.items())
 
 
 class TimescaleDatabase(IDatabase):
@@ -282,7 +276,7 @@ class TimescaleDatabase(IDatabase):
             policy.window if policy else None,
             policy.function.value if policy and policy.is_aggregate else None,
             ",".join(policy.levels) if policy and policy.is_sample else None,
-            _retention_text(policy),
+            retention_text(policy),
         )
 
     async def _create_raw_hypertable(

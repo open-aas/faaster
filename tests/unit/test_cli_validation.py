@@ -94,3 +94,9 @@ def test_auto_accept_with_pki_and_policy_passes():
 def test_no_security_args_passes():
     ns = _base_namespace()
     _post_validate(ns)
+
+
+def test_infers_sqlite_from_url():
+    ns = _base_namespace(url_database="sqlite:///var/lib/faaster/hda.db")
+    _post_validate(ns)
+    assert ns.db_backend == DatabaseBackend.sqlite

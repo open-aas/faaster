@@ -4,7 +4,7 @@
 
 - [ ] SQLite HDA backend so the history can run at the edge (alongside TimescaleDB)
   - [x] Part 0: decouple the storage from TimescaleDB (`faaster/hda/naming.py`, rename `TimescaleHDAStorage` to `HDAStorage`), no behaviour change
-  - [ ] Part 1: `SqliteDatabase` raw tables (stdlib `sqlite3`, one dedicated thread, WAL), `--db-backend sqlite --db-url <path>`, storage tests run on both backends
+  - [x] Part 1: `SqliteDatabase` raw tables (stdlib `sqlite3`, one dedicated thread, WAL), `--db-backend sqlite --db-url <path>`, storage tests run on both backends
   - [ ] Part 2: sample mode: per-level tables (avg/max/min/sum/sum2/n), incremental materializer, live open bucket, `faaster_aggregates` reconciliation (drop/backfill)
   - [ ] Part 3: aggregate mode: `insert_aggregate` upsert with the Timescale merge rules, `query_aggregate`
   - [ ] Part 4: retention (periodic DELETE), docs (`docs/hda.md`, README, CLI) and vault
