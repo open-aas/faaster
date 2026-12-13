@@ -1,5 +1,5 @@
 """
-TimescaleHDAStorage com um IDatabase em memória: roteamento sample /
+HDAStorage com um IDatabase em memória: roteamento sample /
 aggregate / virtual, janelas do modo aggregate e semântica do HistoryRead
 (OPC 10000-11).
 """
@@ -16,7 +16,7 @@ from faaster.hda import storage as storage_module
 from faaster.hda.buffer import WindowResult
 from faaster.hda.manager import HDAManager
 from faaster.hda.policies import HDAFunction, extract_policy
-from faaster.hda.storage import TimescaleHDAStorage, history_range
+from faaster.hda.storage import HDAStorage, history_range
 from faaster.interfaces.idatabase import IDatabase
 from faaster.interfaces.types import FaasterVariantType
 from faaster.parser.node_registry import NodeMetadata, NodeRegistry
@@ -162,7 +162,7 @@ def clock():
 
 @pytest.fixture
 async def storage(db, registry, clock):
-    hda = TimescaleHDAStorage(db=db, registry=registry, clock=clock)
+    hda = HDAStorage(db=db, registry=registry, clock=clock)
     await hda.init()
     yield hda
     for task in [*hda._tasks, hda._writer]:

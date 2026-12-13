@@ -4,7 +4,7 @@ from asyncua.ua import NodeId, DataValue, Variant, VariantType
 from faaster.parser.node_registry import NodeRegistry, NodeMetadata
 from faaster.interfaces.idatabase import IDatabase
 from .buffer import bucket_start
-from faaster.infra.database_timescale import build_index, build_table_name
+from .naming import build_index, build_table_name
 from faaster.interfaces.ihda import IHDAStorage
 from faaster.log import get_logger
 
@@ -75,7 +75,7 @@ def history_range(
     return start, None, False
 
 
-class TimescaleHDAStorage(IHDAStorage):
+class HDAStorage(IHDAStorage):
 
     def __init__(
         self,

@@ -57,14 +57,6 @@ _MERGE_VALUE: Dict[HDAFunction, str] = {
 }
 
 
-def build_index(submodel_id: str, path: str) -> str:
-    return f"{submodel_id}::{path}"
-
-
-def build_table_name(index: str) -> str:
-    return hashlib.md5(index.encode()).hexdigest()
-
-
 def aggregate_table_name(table_name: str) -> str:
     return f"{table_name}{_AGGREGATE_SUFFIX}"
 
