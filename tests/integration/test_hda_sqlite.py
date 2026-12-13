@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from faaster.hda.policies import extract_policy
+from faaster.hda.buffer import WindowResult
+from faaster.hda.policies import HDAFunction, extract_policy
 from faaster.hda.storage import HDAStorage
 from faaster.infra.database_sqlite import (
     database_path,
@@ -209,3 +210,80 @@ async def test_restart_keeps_materialized_levels(tmp_path):
     rows = await db.query(TABLE, START, START + timedelta(hours=1), 10, level="1min")
     await db.disconnect()
     assert [r["avg_value"] for r in rows] == [0.0, 1.0, 2.0]
+
+
+# -----------------------------------------------------------------------------
+# Retention
+# -----------------------------------------------------------------------------
+
+async def test_retention_deletes_expired_raw_and_keeps_levels(sqlite_db):
+    policy = extract_policy([
+        ext("faaster:hda:levels", "1min"),
+        ext("faaster:hda:retention:raw", "7 days"),
+        ext("faaster:hda:retention:1min", "1 year"),
+    ])
+    await create(sqlite_db, policy)
+    now = START + timedelta(days=10)
+    await sqlite_db.insert(TABLE, 1.0, START, 11)                      # 10 days old
+    await sqlite_db.insert(TABLE, 2.0, now - timedelta(days=1), 11)    # 1 day old
+    await sqlite_db.materialize(now=now, force=True)
+
+    await sqlite_db.apply_retention(now)
+
+    assert values_of(await sqlite_db.query(TABLE, None, None, 10)) == [2.0]
+    minutes = await sqlite_db.query(TABLE, None, None, 10, level="1min")
+    assert [r["avg_value"] for r in minutes] == [1.0, 2.0]   # the old bucket outlives its raw data
+
+
+async def test_retention_on_levels(sqlite_db):
+    policy = extract_policy([
+        ext("faaster:hda:levels", "1min"),
+        ext("faaster:hda:retention:raw", "1 day"),
+        ext("faaster:hda:retention:1min", "7 days"),
+    ])
+    await create(sqlite_db, policy)
+    now = START + timedelta(days=10)
+    await sqlite_db.insert(TABLE, 1.0, START, 11)
+    await sqlite_db.materialize(now=now, force=True)
+
+    await sqlite_db.apply_retention(now)
+
+    assert await sqlite_db.query(TABLE, None, None, 10, level="1min") == []
+
+
+async def test_no_policy_keeps_raw_forever(sqlite_db):
+    await create(sqlite_db, extract_policy([
+        ext("faaster:hda:levels", "1min"),
+        ext("faaster:hda:retention:raw", "1 day"),
+    ]))
+    await create(sqlite_db, None)  # policy removed: retention goes with it
+    await sqlite_db.insert(TABLE, 1.0, START, 11)
+
+    await sqlite_db.apply_retention(START + timedelta(days=3650))
+
+    assert values_of(await sqlite_db.query(TABLE, None, None, 10)) == [1.0]
+
+
+async def test_retention_on_aggregate_windows(sqlite_db):
+    policy = extract_policy([
+        ext("faaster:hda:mode", "aggregate"),
+        ext("faaster:hda:window", "15min"),
+        ext("faaster:hda:function", "sum"),
+        ext("faaster:hda:retention", "1 month"),
+    ])
+    await create(sqlite_db, policy)
+    now = START + timedelta(days=40)
+    for bucket in (START, now - timedelta(days=1)):
+        await sqlite_db.insert_aggregate(
+            TABLE, WindowResult(bucket=bucket, value=1.0, sample_count=1, last_timestamp=bucket),
+            "15min", HDAFunction.sum,
+        )
+
+    await sqlite_db.apply_retention(now)
+
+    rows = await sqlite_db.query_aggregate(TABLE, None, None, 10, window="15min", function=HDAFunction.sum)
+    assert [r["bucket"] for r in rows] == [now - timedelta(days=1)]
+
+
+def values_of(rows):
+    return [row["value"] for row in rows]

@@ -12,6 +12,10 @@ the recent refresh window (LEVEL_REFRESH.start_offset) to pick up late samples. 
 materialized buckets with buckets computed live from raw data after faaster_aggregates.
 materialized_until, like a real-time continuous aggregate (materialized_only = false).
 
+Retention replaces TimescaleDB's retention policies: once an hour, rows older than the retention
+of their table (raw, each level, the aggregate table) are deleted. Months count 30 days and years
+365 (retention_seconds). Deleted pages are reused by SQLite; the file does not shrink.
+
 Aggregate mode writes one row per window into "{table}_agg", merged with the row already stored
 for that window by the same rules as TimescaleDatabase.
 """
@@ -26,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar
 
 from faaster.hda.buffer import WindowResult
 from faaster.hda.policies import (
-    LEVEL_REFRESH, WINDOW_SECONDS, AggregationPolicy, HDAFunction, retention_text,
+    LEVEL_REFRESH, WINDOW_SECONDS, AggregationPolicy, HDAFunction, retention_seconds, retention_text,
 )
 from faaster.interfaces.idatabase import IDatabase
 from faaster.log import get_logger
@@ -42,6 +46,9 @@ _URL_PREFIX = "sqlite://"
 
 # how often the materializer wakes up; each level still runs on its own schedule_interval
 _MATERIALIZER_TICK = 30.0
+
+# how often expired rows are deleted
+_RETENTION_INTERVAL = timedelta(hours=1)
 
 # backfill and catch-up run in slices of about one day of raw data per transaction, so
 # inserts and reads are not held up for long
@@ -135,6 +142,9 @@ class SqliteDatabase(IDatabase):
         # (table, level) -> last materializer run; filled by create_node_table
         self._levels: Dict[Tuple[str, str], Optional[datetime]] = {}
         self._materializer: Optional[asyncio.Task] = None
+        # table -> (time column, retention in seconds); filled by create_node_table
+        self._retention: Dict[str, Tuple[str, int]] = {}
+        self._retention_run: Optional[datetime] = None
 
     async def _run(self, fn: Callable[..., T], *args: Any) -> T:
         """Run fn(*args) in the database thread."""
@@ -166,6 +176,8 @@ class SqliteDatabase(IDatabase):
             await asyncio.gather(self._materializer, return_exceptions=True)
             self._materializer = None
         self._levels.clear()
+        self._retention.clear()
+        self._retention_run = None
         await self._run(self._close)
         self._executor.shutdown(wait=True)
         self._executor = None
@@ -227,6 +239,7 @@ class SqliteDatabase(IDatabase):
         if policy is not None and policy.is_sample:
             for level in policy.levels:
                 self._levels[(table_name, level)] = None
+        self._set_retention(table_name, policy)
         logger.info(
             "sqlite.node_table.ready",
             table_name=table_name,
@@ -297,6 +310,37 @@ class SqliteDatabase(IDatabase):
             self._conn.execute("ROLLBACK")
             raise
 
+    def _set_retention(self, table_name: str, policy: Optional[AggregationPolicy]) -> None:
+        """Retention of the node's tables in the current mode (no policy -> raw kept forever)."""
+        for relation in [r for r in self._retention if r.startswith(table_name)]:
+            del self._retention[relation]
+        if policy is None:
+            return
+        if policy.is_aggregate:
+            kept = {aggregate_table_name(table_name): ("bucket", policy.retention_aggregate)}
+        else:
+            kept = {table_name: ("source_timestamp", policy.retention.get("raw"))}
+            kept.update({
+                level_table_name(table_name, level): ("bucket", policy.retention.get(level))
+                for level in policy.levels
+            })
+        for relation, (column, retention) in kept.items():
+            if retention is not None:
+                self._retention[relation] = (column, retention_seconds(retention))
+
+    async def apply_retention(self, now: Optional[datetime] = None) -> None:
+        """Delete the rows older than the retention of their table."""
+        now = now or datetime.now(timezone.utc)
+        for relation, (column, seconds) in list(self._retention.items()):
+            cutoff = to_micros(now - timedelta(seconds=seconds))
+            deleted = await self._run(self._delete_before, relation, column, cutoff)
+            if deleted:
+                logger.info("sqlite.retention.deleted", table_name=relation, rows=deleted)
+        self._retention_run = now
+
+    def _delete_before(self, relation: str, column: str, cutoff: int) -> int:
+        return self._conn.execute(f'DELETE FROM "{relation}" WHERE {column} < ?', (cutoff,)).rowcount
+
     def _create_aggregate_table(self, aggregate_table: str) -> None:
         self._conn.execute(f"""
             CREATE TABLE IF NOT EXISTS "{aggregate_table}" (
@@ -364,6 +408,9 @@ class SqliteDatabase(IDatabase):
         while True:
             try:
                 await self.materialize()
+                now = datetime.now(timezone.utc)
+                if self._retention_run is None or now - self._retention_run >= _RETENTION_INTERVAL:
+                    await self.apply_retention(now)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
