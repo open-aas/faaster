@@ -4,8 +4,11 @@ FAASTER_TEST_TIMESCALE_URL is available. Backend-specific behaviour lives in
 test_hda_timescale.py and test_hda_sqlite.py.
 """
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
+
+from faaster.hda.policies import extract_policy
 
 TABLE = "0f3a9c1d2e4b5a6978c0d1e2f3a4b5c6"  # like build_table_name: md5, may start with a digit
 DOUBLE = 11
@@ -83,3 +86,59 @@ async def test_restart_keeps_table_and_data(hda_db):
     await create(hda_db)
 
     assert values(await hda_db.query(TABLE, None, None, 10)) == [1.0]
+
+
+# -----------------------------------------------------------------------------
+# Sample mode levels
+# -----------------------------------------------------------------------------
+
+def sample_policy(levels="1min,1hour"):
+    return extract_policy([SimpleNamespace(name="faaster:hda:levels", value=levels)])
+
+
+async def settle(db):
+    """Materialize everything: SQLite materializer pass, TimescaleDB backfills."""
+    if hasattr(db, "materialize"):
+        await db.materialize(force=True)
+    else:
+        await db.wait_backfills()
+
+
+async def insert_two_minutes(db, start):
+    """Values 0..119, one per second."""
+    for second in range(120):
+        await db.insert(TABLE, float(second), start + timedelta(seconds=second), DOUBLE)
+
+
+async def test_levels_are_exact_aggregates_of_raw_data(hda_db):
+    await create(hda_db)
+    start = hour_ago()
+    await insert_two_minutes(hda_db, start)
+    await create(hda_db, sample_policy())
+
+    async def check():
+        minutes = await hda_db.query(TABLE, start, start + timedelta(hours=1), 10, level="1min")
+        assert [(r["bucket"], r["avg_value"], r["max_value"], r["min_value"], r["sample_count"]) for r in minutes] == [
+            (start, 29.5, 59.0, 0.0, 60),
+            (start + timedelta(minutes=1), 89.5, 119.0, 60.0, 60),
+        ]
+        assert minutes[0]["stddev_value"] == pytest.approx(17.4642491965729)  # sqrt(305)
+        [hour] = await hda_db.query(TABLE, start, start + timedelta(hours=1), 10, level="1hour")
+        # real max/min/count, not those of the per-minute averages
+        assert (hour["avg_value"], hour["max_value"], hour["min_value"], hour["sample_count"]) == (59.5, 119.0, 0.0, 120)
+
+    await check()          # live and/or materialized
+    await settle(hda_db)
+    await check()          # whole history materialized
+
+
+async def test_level_query_order_and_limit(hda_db):
+    await create(hda_db, sample_policy("1min"))
+    start = hour_ago()
+    for minute in range(4):
+        await hda_db.insert(TABLE, float(minute), start + timedelta(minutes=minute), DOUBLE)
+    await settle(hda_db)
+
+    rows = await hda_db.query(TABLE, start, start + timedelta(minutes=10), 2, level="1min", reverse=True)
+    assert [r["avg_value"] for r in rows] == [3.0, 2.0]
+    assert rows[0]["stddev_value"] is None  # a single sample
