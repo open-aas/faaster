@@ -11,7 +11,7 @@ history.
 | `faaster/hda/policies.py` | Parses `faaster:hda:*` extensions into `AggregationPolicy`; defaults and validation |
 | `faaster/hda/factory.py` | `HDAManagerFactory` — picks the backend from `--db-backend` |
 | `faaster/hda/manager.py` | `HDAManager` — initializes storage, historizes nodes, enables reads on `Value@level` |
-| `faaster/hda/storage.py` | `TimescaleHDAStorage` — asyncua history storage: write queue, aggregate windows, HistoryRead |
+| `faaster/hda/storage.py` | `HDAStorage` — asyncua history storage: write queue, aggregate windows, HistoryRead |
 | `faaster/hda/buffer.py` | `AggregateBuffer` — in-memory windows of the aggregate mode |
 | `faaster/infra/database_timescale.py` | `TimescaleDatabase` — DB creation, hypertables, continuous aggregates, policies |
 

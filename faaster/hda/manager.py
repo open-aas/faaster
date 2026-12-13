@@ -2,7 +2,7 @@ from typing import List
 from faaster.parser.node_registry import NodeRegistry
 from faaster.interfaces.idatabase import IDatabase
 from faaster.interfaces.idatabase import IHDAManager
-from .storage import TimescaleHDAStorage
+from .storage import HDAStorage
 from faaster.interfaces import IOPCUAServer, INode
 from faaster.log import get_logger
 
@@ -20,7 +20,7 @@ class HDAManager(IHDAManager):
         self._server = server
         self._db = db
         self._registry = registry
-        self._storage = TimescaleHDAStorage(
+        self._storage = HDAStorage(
             db=db,
             registry=registry,
         )

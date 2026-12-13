@@ -348,3 +348,12 @@ def _extract_aggregate_policy(ext_map: Dict[str, str]) -> AggregationPolicy:
         function=function,
         retention_aggregate=retention,
     )
+
+
+def retention_text(policy: Optional[AggregationPolicy]) -> Optional[str]:
+    """Retention of a policy as stored in faaster_nodes.hda_retention (all backends)."""
+    if policy is None:
+        return None
+    if policy.is_aggregate:
+        return policy.retention_aggregate
+    return ",".join(f"{level}={kept or 'none'}" for level, kept in policy.retention.items())

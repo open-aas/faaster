@@ -86,7 +86,7 @@ extensions use them and never import asyncua directly.
 | `INode` | `inode.py` | node wrapper in `infra/address_space.py` (`.raw` is the asyncua node) |
 | `IElementCreator` | `ielement_creator.py` | `AASElementCreator` |
 | `IDatabase`, `IHDAManager` | `idatabase.py` | `TimescaleDatabase`, `HDAManager` |
-| `IHDAStorage` | `ihda.py` | `TimescaleHDAStorage` (an asyncua history storage) |
+| `IHDAStorage` | `ihda.py` | `HDAStorage` (an asyncua history storage) |
 | `FaasterVariantType` | `types.py` | value types used by the creators |
 
 A new HDA backend implements `IDatabase` (and, if needed, `IHDAStorage`) and is added to

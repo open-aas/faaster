@@ -1,3 +1,4 @@
+from faaster.infra.database_sqlite import SqliteDatabase, database_path
 from faaster.infra.database_timescale import  TimescaleDatabase
 from faaster.parser.node_registry import NodeRegistry
 from faaster.interfaces.idatabase import IHDAManager
@@ -26,6 +27,15 @@ class HDAManagerFactory:
 
         if str(backend) == "timescaledb":
             db = TimescaleDatabase(url=url, db_name=db_name)
+            return HDAManager(
+                server=server,
+                db=db,
+                registry=registry,
+            )
+
+        if str(backend) == "sqlite":
+            # the file comes from the URL; db_name does not apply
+            db = SqliteDatabase(path=database_path(url))
             return HDAManager(
                 server=server,
                 db=db,

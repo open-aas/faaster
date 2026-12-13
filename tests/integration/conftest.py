@@ -56,6 +56,7 @@ import uuid
 
 import asyncpg
 
+from faaster.infra.database_sqlite import SqliteDatabase
 from faaster.infra.database_timescale import TimescaleDatabase
 
 
@@ -135,3 +136,14 @@ async def timescale_db(timescale_url):
             await conn.execute(f'DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE)')
         finally:
             await conn.close()
+
+
+@pytest.fixture
+async def sqlite_db(tmp_path):
+    """SqliteDatabase on a new file in the test's tmp_path."""
+    db = SqliteDatabase(path=tmp_path / "hda.db")
+    await db.connect()
+    try:
+        yield db
+    finally:
+        await db.disconnect()
